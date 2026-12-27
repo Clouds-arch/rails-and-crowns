@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#24211d"><title>铁轨与王冠 · 舰队与同盟 V1.3.1</title>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#24211d"><meta name="build" content="1.3.1-mobile.1"><title>铁轨与王冠 · 舰队与同盟 V1.3.1</title>
 <style>
 :root{--ink:#241e16;--gold:#ddc08a;--paper:#f6e7c7;--serif:"STZhongsong","Songti SC","SimSun",serif;--panel:linear-gradient(115deg,#393328,#201e19 58%,#2f291f);--rule:#aa8856}
 *{box-sizing:border-box}body{margin:0;background:#b3bdab;color:var(--paper);font:14px/1.5 'Microsoft YaHei',sans-serif;user-select:none;overflow:hidden}button{color:inherit;font:inherit;padding:0;border:0;background:transparent;cursor:pointer;touch-action:manipulation}button:focus-visible{outline:2px solid #fff5bd;outline-offset:2px}button:hover{color:#ffdfa4}button:disabled{opacity:.42;cursor:default}
@@ -850,6 +850,12 @@ body #office .states button{display:flex;width:100%;min-height:61px;align-items:
  #catalog #choices .policy{font-size:11px}
 }
 
+@media (pointer:coarse),(max-width:710px){
+ #scene{contain:strict}
+ #scene #rim{box-shadow:none;border:2px solid #70573788}
+ button:enabled:active{filter:none;background-color:#785332}
+}
+
 </style></head>
 <body><div id="curtain">正在绘制战区地图…</div><div id="scene"><canvas id="map" aria-label="大陆战局，点选军旗或城市"></canvas><div id="rim"></div></div>
 <header><button id="sovereign" aria-label="查看本国与列国"></button><div id="pocketClock"></div><div class="brand"><svg id="seal" viewBox="0 0 64 64"><defs><linearGradient id="br" x2=".75" y2="1"><stop stop-color="#fbe2a5"/><stop offset=".42" stop-color="#a7793d"/><stop offset=".7" stop-color="#f4d694"/><stop offset="1" stop-color="#845621"/></linearGradient></defs><circle cx="32" cy="32" r="31" fill="url(#br)"/><circle cx="32" cy="32" r="27" fill="#602b23" stroke="#261a0e" stroke-width="1.3"/><circle cx="32" cy="32" r="24" fill="none" stroke="#d2b175" stroke-width="2" stroke-dasharray="1 3"/><path fill="url(#br)" d="M32 6L37 23L48 16L41 27L57 32L41 37L48 48L37 41L32 58L27 41L16 48L23 37L7 32L23 27L16 16L27 23Z"/><circle cx="32" cy="32" r="9" fill="#46261a" stroke="#edd09b"/><path d="M32 24L36 32L32 40L28 32Z" fill="#ffe4a7"/></svg><div><h1>铁轨与王冠</h1><small>舰队与同盟　V1.3.1</small></div></div><div id="nations"></div><div class="clock"><div class="date" id="date"></div><button class="circle" id="help" title="军旗图鉴与操作说明" aria-label="军旗图鉴与操作说明">?</button></div></header><div id="ledger"><span id="period"></span><button id="accounts" title="国库与城市总览"></button><button id="capital">首都</button><button id="files">存档</button></div>
@@ -1230,7 +1236,7 @@ function useTheatre(id){
  buildBridges()
  buildEtchings()
  terrainKey=mapKey=zoneKey=flatKey=plateKey=appearance=lastMerged=lastCamera=supplyKey=''
- waterReady=false;landState=[];nationalKeys=[];dirty=true
+ coastId=-1;waterReady=false;landState=[];nationalKeys=[];dirty=true
  screenMap.setAttribute('aria-label',theatres[id].name+' · 点选军旗或城市')
 }
 
@@ -1262,7 +1268,7 @@ function layer(ratio){
  c.width=worldW*ratio;c.height=worldH*ratio
  return c
 }
-const density=innerWidth<800?.5:.75
+const density=(innerWidth<800||navigator.maxTouchPoints>0) ? .5 : .75
 const sheet=layer(density),water=layer(density),territory=layer(.5)
 const terrain=layer(density)
 let terrainKey='',landState=[],mapKey='',zoneKey='',waterReady=false
@@ -1272,6 +1278,7 @@ const classic='"STZhongsong","Songti SC","SimSun",serif'
 let w,h,topH,res=1,scale,base,camX=1776,camY=1004,zoom=1,dirty=true,clean=false
 const opts={motion:!matchMedia("(prefers-reduced-motion: reduce)").matches,zones:true,rail:true,supply:true,town:true,region:true,orders:true,flag:true,river:true,grid:true,original:false}
 function fit(){
+ stopGesture();renderedView=null
  w=innerWidth
  arrangeDesk()
  h=innerHeight-(!clean?(pocket()?$('#controls').offsetHeight:innerHeight<=500?53:0):0)
@@ -1280,8 +1287,8 @@ function fit(){
  document.body.style.setProperty('--hud',topH+'px')
  document.body.style.setProperty('--dock',innerHeight-h+'px')
  $('#mapkey').style.top=(topH+4)+'px'
- res=window.poster?1:clip(devicePixelRatio,1,3)
- for(let c of [screenMap,effects]){c.style.height=h+"px";c.width=Math.round(w*res);c.height=Math.round(h*res)}
+ res=window.poster?1:clip(devicePixelRatio,1,touchPreview()?Math.min(2,Math.sqrt(4000000/(w*h))):3)
+ for(let c of [screenMap,effects]){c.style.height=h+"px";if(c.width!==Math.round(w*res))c.width=Math.round(w*res);if(c.height!==Math.round(h*res))c.height=Math.round(h*res)}
  const reserve=clean?0:Math.min(115,(h-topH)*.2)
  base=Math.max(Math.min(w/3560,(h-topH-reserve)/2000),(h-topH)/2520,Math.min(.19,w/3720))
  camera()
@@ -1326,16 +1333,36 @@ function fiber(){
  return b.createPattern(e,'repeat')
 }
 const paper=fiber()
+const terrainStamps=new Map()
+function stampTerrain(ctx,i,k){
+ // Small repeating ink impressions, rendered once per scale band.
+ const variant=i%5,unit=scale>1.65?4:scale>.88?2.5:1.5
+ const key=k*10+variant
+ let sprite=terrainStamps.get(key)
+ if(!sprite||sprite.unit!==unit){
+  const canvas=document.createElement('canvas')
+  const p=etchings[i],v=canvas.getContext('2d')
+  canvas.width=canvas.height=56*unit
+  v.setTransform(unit,0,0,unit,(28-nodes[i][0])*unit,(28-nodes[i][1])*unit)
+  if(k===2||k===3){v.fillStyle=k===2?'#2b5e392b':'#86583323';v.fill(p.wash)}
+  v.fillStyle='#fff7d88c';v.fill(p.light)
+  v.strokeStyle=['#6e4a2d35','#72503084','#214b39ad','#67442eae','#365e68ae'][k]
+  v.lineWidth=unit===1.5?1.06:unit===2.5 ? .61 : .52;v.stroke(p.ink)
+  sprite={canvas,unit};terrainStamps.set(key,sprite)
+ }
+ ctx.drawImage(sprite.canvas,nodes[i][0]-28,nodes[i][1]-28,56,56)
+}
 function worldPen(canvas){
  const p=canvas.getContext('2d'),k=canvas.width/worldW
  p.setTransform(k,0,0,k,-worldX*k,-worldY*k)
  return p
 }
 const flatMap=document.createElement('canvas')
-let flatKey='',lastMerged='',appearance='',lastCamera=''
+let sceneKey='',flatKey='',lastMerged='',appearance='',lastCamera=''
 function drawMap(){
  const ownership=own.join(',')
  const key=[Object.keys(broken).join(","),ownership,opts.river,opts.grid,opts.region,opts.original,opts.rail].join('/')
+ sceneKey=key
  if(zoom>1.6)return detailPlate(key)
  if(key!==mapKey){paintWorld();mapKey=key}
  const [x,y]=project(worldX,worldY),width=worldW*scale,height=worldH*scale
@@ -1518,7 +1545,8 @@ function collide(x,y,rx,ry){
 }
 function book(x,y,rx,ry){areas.push([x-rx,y-ry,x+rx,y+ry])}
 function draw(){
- if(dirty)drawScene()
+ stopGesture()
+ if(dirty){drawScene();rememberView()}
  if(shipMotion||overlayDirty||marches.length||volleys.length||cursor){
   g=effectPen;g.setTransform(res,0,0,res,0,0);g.clearRect(0,0,w,h)
   if(landing!==null)drawLanding()
@@ -1531,7 +1559,7 @@ function draw(){
 function drawScene(){
  drawMap()
  paintMargins()
- g.imageSmoothingQuality='high';g.lineJoin='round';g.lineCap='round';overlayDirty=true
+ g.imageSmoothingQuality=touchPreview()?'low':'high';g.lineJoin='round';g.lineCap='round';overlayDirty=true
  hits=[];areas=[];mapOverlay();highlight()
  const sizeFactor=window.poster?2:1,zf=clip(Math.sqrt(zoom),1,1.68)
  const ref=clip(base,.56,1.4*sizeFactor)
@@ -1933,11 +1961,21 @@ function reassign(){
 }
 
 const radius=b=>({capital:8,rail:7,army:6}[b.type]||4)+(b.slots.includes('depot')?3:0)
-function logisticsGraph(n){
+function logisticsGraph(n,prior=null){
  const rear=depots[n].filter(i=>own[primary[i]]===n)
- const cost=e=>!openTrack(e,n)?Infinity:e.rail?.22:1+([e.i,e.j].reduce((v,i)=>v+groundTypes[ground[i]][1]-1,0))*.25
+ const cost=e=>!openTrack(e,n)?Infinity:e.rail?.22:1+((groundTypes[ground[e.i]][1]-1)+groundTypes[ground[e.j]][1]-1)*.25
  const landSeeds=rear.map(i=>[primary[i],0])
- const inland=search(landSeeds,cost),delivery=shipping(n,inland)
+ const inland=prior?.inland||search(landSeeds,cost),delivery=shipping(n,inland)
+ // Only the ordered beach seeds change the land graph when fleets move.
+ if(prior&&prior.shipping.bases.size===delivery.bases.size){
+  const old=prior.shipping.bases.entries()
+  let same=true
+  for(const [k,r] of delivery.bases){
+   const [oldCell,oldRange]=old.next().value
+   if(k!==oldCell||r!==oldRange){same=false;break}
+  }
+  if(same)return {...prior,shipping:delivery}
+ }
  const seeds=Array.from(delivery.bases,([k,r])=>[k,-r])
  const trunk=seeds.length?search([...landSeeds,...seeds.map(([k])=>[k,0])],cost):inland
  for(const i of citiesOf(n)){
@@ -1958,10 +1996,12 @@ function refreshSupply(){
   const masks=countries.map(()=>'')
   for(let k=0;k<own.length;k++)masks[own[k]]+=String.fromCharCode(k+256)
   networks=countries.map((_,n)=>{
-   const signature=fleets[n]+'|'+(fleets[n]?enemiesOf(n).map(i=>i+'#'+fleets[i]).join(';'):'')+"|"+masks[n]+'|'+Object.keys(broken).join(',')+'|'+citiesOf(n).map(i=>radius(buildings[i])).join(',')
-   if(nationalKeys[n]===signature)return networks[n]
-   nationalKeys[n]=signature
-   return logisticsGraph(n)
+   const land=masks[n]+'|'+Object.keys(broken).join(',')+'|'+citiesOf(n).map(i=>radius(buildings[i])).join(',')
+   const naval=fleets[n]+'|'+(fleets[n]?enemiesOf(n).map(i=>i+'#'+fleets[i]).join(';'):'')
+   const previous=nationalKeys[n]?.land===land?networks[n]:null
+   if(previous&&nationalKeys[n].naval===naval)return previous
+   nationalKeys[n]={land,naval}
+   return logisticsGraph(n,previous)
   })
   supplyKey=key
  }
@@ -3395,7 +3435,10 @@ function mapOverlay(){
  }
  if(mode==='地形'||mode==='补给'){
   g.save();g.translate(...project(0,0));g.scale(scale,scale)
+  const [left,up]=at(0,topH),[right,bottom]=at(w,h)
   for(let i=0;i<cells.length;i++){
+   const [x,y,dx,dy]=districtBounds[i]
+   if(x>right||y>bottom||x+dx<left||y+dy<up)continue
    if(mode==='补给'&&own[i]!==side)continue
    g.fillStyle=mode==='地形'?['#ffefac44','#dfa23d77','#35683c88','#6c433e99','#407f9988','#fff8e463'][ground[i]]:
     !isFinite(networks[side].trunk.score[i])?'#ab312a99':networks[side].score[i]>0?'#cf841b88':'#3a875c77'
@@ -3405,6 +3448,7 @@ function mapOverlay(){
  }
  if(mode==='军事'||mode==='经济')for(const [k,i] of townAt){
   const [x,y]=project(...nodes[k]),b=buildings[i],d=b.defence
+  if(x< -90||x>w+90||y<topH-60||y>h+25)continue
   if(mode==='军事'&&ashore().some(a=>hostile(a.n,own[k])&&near(a.cell,k)))dot(x,y,16,'#96361a25','#962814',2)
   const s=mode==='军事'?'防 '+d.wall:DEV[b.type][0].slice(0,2)+b.level+' · '+output(i).cash+'金'
   span(s,x,y+26,12,0,800,'#392519',1,classic,true)
@@ -3802,40 +3846,88 @@ function drawAim(){
 
 // Detail plate. Geometry stays in world coordinates, pen widths in screen pixels.
 const plate=document.createElement('canvas')
-let plateKey=''
+let plateKey='',coastId=-1,plateX=0,plateY=0
+// The etched offshore contours do not change with ownership or camera motion.
+const coastPlate=layer(.4)
+function drawCoasts(ctx){
+ if(coastId!==mapId){
+  const pen=worldPen(coastPlate)
+  pen.clearRect(worldX,worldY,worldW,worldH)
+  const waterColor=pen.createLinearGradient(0,0,0,2120)
+  waterColor.addColorStop(0,'#91acaa');waterColor.addColorStop(.55,'#afc2b1');waterColor.addColorStop(1,'#91a9a2')
+  pen.fillStyle=waterColor;pen.fillRect(worldX,worldY,worldW,worldH)
+  pen.lineJoin=pen.lineCap='round'
+  for(const p of [shore,...islands,...nl]){
+   for(let j=6;j>0;j--){
+    pen.strokeStyle='#375d573d';pen.lineWidth=j*j*1.6+1.7;pen.stroke(p)
+    pen.strokeStyle=waterColor;pen.lineWidth=j*j*1.6;pen.stroke(p)
+   }
+   pen.strokeStyle='#fceec2b0';pen.lineWidth=5;pen.stroke(p)
+   pen.fillStyle='#e5c998';pen.fill(p)
+  }
+  coastId=mapId
+ }
+ ctx.drawImage(coastPlate,worldX,worldY,worldW,worldH)
+ for(const p of [...islands,...nl]){ctx.strokeStyle='#4b4135';ctx.lineWidth=1.7/scale;ctx.stroke(p)}
+}
 function detailPlate(key){
- const id=[key,camX,camY,scale,res,w,h,topH].join(':')
+ // Reuse a small bleed around the visible area for short pans at fixed scale.
+ const buffered=touchPreview()&&res>=1.5
+ const px=buffered&&scale<1.35?1.5:res
+ const pad=buffered?Math.min(72,Math.round(w*.17)):0
+ const inset=buffered?Math.floor(topH/2):0
+ const id=[key,scale,px,w,h,topH,pad].join(':')
  const ctx=plate.getContext('2d',{alpha:false})
- if(id!==plateKey){
-  if(plate.width!==screenMap.width||plate.height!==screenMap.height){plate.width=screenMap.width;plate.height=screenMap.height}
+ if(id!==plateKey||Math.abs(camX-plateX)*scale>pad||Math.abs(camY-plateY)*scale>inset){
+  plateX=camX;plateY=camY
+  const pw=Math.ceil((w+2*pad)*px),ph=Math.ceil(h*px)
+  if(plate.width!==pw||plate.height!==ph){plate.width=pw;plate.height=ph}
   ctx.save()
-  const [ox,oy]=project(0,0),[l,t]=at(-64,topH-68),[r,d]=at(w+64,h+64)
+  const [x0,y0]=project(0,0),ox=x0+pad,oy=y0-inset
+  const [l,t]=at(-pad-40,inset-40),[r,d]=at(w+pad+40,h+inset+40)
   const visible=([x,y,a,b])=>x+a>=l&&x<=r&&y+b>=t&&y<=d
-  ctx.setTransform(scale*res,0,0,scale*res,ox*res,oy*res)
+  ctx.setTransform(scale*px,0,0,scale*px,ox*px,oy*px)
   ctx.lineJoin=ctx.lineCap='round'
   const fill=(p,c)=>{ctx.fillStyle=c;ctx.fill(p)}
   const line=(p,c,n)=>{ctx.strokeStyle=c;ctx.lineWidth=n/scale;ctx.stroke(p)}
   const sea=ctx.createLinearGradient(0,0,0,2120);sea.addColorStop(0,'#91acaa');sea.addColorStop(.55,'#afc2b1');sea.addColorStop(1,'#91a9a2')
+  if(touchPreview())drawCoasts(ctx)
+  else{
   ctx.fillStyle=sea;ctx.fillRect(worldX,worldY,worldW,worldH)
   for(let p of [shore,...islands,...nl]){
    for(let j=6;j>0;j--)line(p,'#375d573d',j*j*1.6*scale+1),line(p,sea,j*j*1.6*scale)
    line(p,'#fceec2b0',5*scale);fill(p,'#e5c998');line(p,'#4b4135',1.7)
   }
+  }
+  const stamps=touchPreview()
   const ids=[]
   districtBounds.forEach((box,i)=>{
    if(!visible(box))return
    ids.push(i)
    let c=countries[own[i]].land;line(polys[i],c,2);fill(polys[i],c)
   })
-  ctx.save();ctx.clip(shore)
-  for(let i of ids){
+  // Clip and paint a handful of terrain groups, not thousands of individual paths.
+  const layers=Array.from({length:5},()=>({land:new Path2D(),wash:new Path2D(),ink:new Path2D(),light:new Path2D()}))
+  for(const i of ids){
    const k=ground[i],p=etchings[i]
-   if(!p)continue
-   if(k)fill(polys[i],['','#8854220d','#33573918','#5b3d221a','#24596716'][k])
-   if(scale<1.35&&!k)continue
-   const c=['#6e4a2d35','#72503084','#214b39ad','#67442eae','#365e68ae'][k]
-   fill(p.wash,['','','#2b5e392b','#86583323'][k]||'transparent')
-   fill(p.light,'#fff7d88c');line(p.ink,c,clip(.52*scale,.68,1.55))
+   if(!p||(!k&&scale<1.35))continue
+   const layer=layers[k]
+   if(k)layer.land.addPath(polys[i])
+   if(stamps)continue
+   if(k===2||k===3)layer.wash.addPath(p.wash)
+   layer.light.addPath(p.light);layer.ink.addPath(p.ink)
+  }
+  ctx.save();ctx.clip(shore)
+  layers.forEach((p,k)=>{
+   if(k)fill(p.land,['','#8854220d','#33573918','#5b3d221a','#24596716'][k])
+   if(stamps)return
+   if(k===2||k===3)fill(p.wash,k===2?'#2b5e392b':'#86583323')
+   fill(p.light,'#fff7d88c')
+   line(p.ink,['#6e4a2d35','#72503084','#214b39ad','#67442eae','#365e68ae'][k],clip(.52*scale,.68,1.55))
+  })
+  if(stamps)for(const i of ids){
+   const k=ground[i]
+   if(etchings[i]&&(k||scale>=1.35))stampTerrain(ctx,i,k)
   }
   ctx.restore()
   if(opts.river)for(const [i,p] of rivers.entries()){
@@ -3868,11 +3960,12 @@ function detailPlate(key){
    line(rail,'#ffeaca9a',6*m);line(rail,live?'#473c34':'#963a25',3.8*m)
    ctx.setLineDash([3*m/scale,3*m/scale]);line(rail,'#f8ebcf',1.94*m);ctx.setLineDash([])
   }
-  ctx.setTransform(res,0,0,res,Math.round(ox)*res,Math.round(oy)*res)
-  ctx.globalAlpha=.089;ctx.fillStyle=paper;ctx.fillRect(-Math.round(ox),-Math.round(oy),w,h)
+  ctx.setTransform(px,0,0,px,Math.round(ox)*px,Math.round(oy)*px)
+  ctx.globalAlpha=.089;ctx.fillStyle=paper;ctx.fillRect(-Math.round(ox),-Math.round(oy),w+pad*2,h)
   ctx.restore();plateKey=id
  }
- g.setTransform(1,0,0,1,0,0);g.drawImage(plate,0,0);g.setTransform(res,0,0,res,0,0)
+ g.setTransform(res,0,0,res,0,0)
+ g.drawImage(plate,(plateX-camX)*scale-pad,(plateY-camY)*scale+inset,plate.width/px,plate.height/px)
 }
 
 function paintMargins(){
@@ -4205,6 +4298,7 @@ function makeGroups(pos){
 function standard({p:{x,y,py,rad},ids,rows}){
  let a=armies[ids[0]],chosen=selected?.kind==='a'&&a.i===selected.id
  const h1=clip(rad*.28,17,23),fs=h1*.71
+ if(x< -85||x>w+85||y-rad>h+20||Math.max(y+rows.length*h1,py)<topH-30)return
  g.save()
  if(py>y){
   g.strokeStyle='#311d0f';g.lineWidth=3;vec(x,y,[[x,py]])
@@ -4815,8 +4909,8 @@ function renderChoices(){
  $('#difficulty').innerHTML='<b>电脑指挥</b>'+levelNames.map((v,i)=>'<button data-level="'+i+'" class="'+(chosenLevel===i?'marked':'')+'">'+v+'</button>').join('')+'<small>'+['常规部署 · 同等产出','优先集火、掩护登陆 · 同等产出','强化协同 · 电脑各项产出 +18%'][chosenLevel]+'</small>'
  $('#choices').innerHTML=info.map((v,i)=>'<button data-nation="'+i+'" class="'+(i===chosenNation?'marked':'')+'"><img src="'+flags[i].src+'"><span>'+v.name+'<small>'+'★'.repeat(v.stars)+'<i>'+'☆'.repeat(5-v.stars)+'</i></small><em class="policy">'+policies[policyOf(i)]+'</em></span></button>').join('')
  $('#preview').innerHTML='<canvas id="atlasPreview" width="720" height="404"></canvas><strong>'+c.name+' · '+world.places[chosenNation*6][0]+'</strong><p>'+c.area+' 地块　'+c.towns+' 城镇　'+c.force+' 方面军<br>'+num(c.force*26+(world.sea?2:0))+' 人　'+(380+c.stars*15)+' 金币　'+(100+c.stars*5+(chosenScript===1?60:0))+' 工业</p><p class="mapTip">'+theatre.desc+(world.sea&&chosenScript===1?' 本剧本已解锁港口、机场和登陆舰。':'')+'</p><b>胜利目标</b><p>'+s.goal+'</p>'
- const pen=$('#atlasPreview').getContext('2d')
- pen.drawImage(miniature(chosenMap,chosenNation),0,0)
+ const preview=$('#atlasPreview')
+ preview.getContext('2d').drawImage(miniature(chosenMap,chosenNation),0,0)
  for(let b of screenButtons())b.setAttribute('aria-pressed',b.classList.contains('marked'))
  $('#catalogNote').textContent='每轮 3 天　·　'+(s.peace?'备战 '+s.peace+' 轮':'开局即交战')+'　·　同分并列，期限届满按积分结算'
 }
@@ -4854,6 +4948,7 @@ function miniature(id,n=-1){
   pen.lineWidth=6;pen.beginPath();pen.arc(x,y,i===n?31:13,0,Math.PI*2);pen.fill();pen.stroke()
   if(i===n){pen.beginPath();pen.arc(x,y,48,0,Math.PI*2);pen.strokeStyle='#ffdda0';pen.stroke()}
  }
+ if(n!==-1)for(const cached of miniatures.keys())if((cached+1)%20!==0)miniatures.delete(cached)
  miniatures.set(key,canvas);return canvas
 }
 
@@ -6561,7 +6656,11 @@ function drawServices(){
   else{g.stroke(new Path2D('M0 -5V10M-6 -2H6M-9 1Q-9 8 0 10Q9 8 9 1M-11 4L-9 1L-6 4M6 4L9 1L11 4'));g.beginPath();g.arc(0,-7,2.5,0,Math.PI*2);g.stroke()}
   g.restore();hits.push({x,y,rx:r+2,ry:r+2,kind:'v',id:b.id})
  }
- const visibleShips=navy.ships.filter(s=>shipMotion?.id!==s.id&&!shipMotion?.paths?.some(p=>p.id===s.id))
+ const visibleShips=navy.ships.filter(s=>{
+  if(shipMotion?.id===s.id||shipMotion?.paths?.some(p=>p.id===s.id))return false
+  const [x,y]=project(...seaPoint(s))
+  return x>=-110&&x<=w+110&&y>=topH-110&&y<=h+110
+ })
  // Use small naval pennants for close contacts at chart scale. Never offset a ship from its berth.
  const close=new Set()
  if(zoom<3.2)for(let i=0;i<visibleShips.length;i++)for(let j=0;j<i;j++){
@@ -6614,6 +6713,104 @@ function paintVessel(s,pt,selected,interactive){
   }
   if(interactive)hits.push({x,y:y-f*.33,rx:Math.max(10,width*.43),ry:Math.max(10,f*.73),kind:'v',id:s.id})
  }
+
+// During a gesture reproject the last precise frame in a small preview.
+// A small atlas underneath it covers the newly revealed edges.
+const scene=$('#scene'),travelMap=layer(.32)
+let renderedView=null,gliding=false,travelKey='',travelPending=0
+scene.style.touchAction='none'
+const previewCanvas=document.createElement('canvas')
+previewCanvas.setAttribute('aria-hidden','true')
+previewCanvas.style.cssText='pointer-events:none;display:none'
+effects.after(previewCanvas)
+const previewPen=previewCanvas.getContext('2d',{alpha:false})
+function prepareTravelMap(){
+ travelPending=0
+ if(!renderedView||!inGame||gliding||!curtain().hidden)return
+ const key=renderedView.key
+ if(travelKey===key||renderedView.key!==mapId+'|'+sceneKey)return
+ const c=worldPen(travelMap)
+ if(key===mapId+'|'+mapKey)c.drawImage(sheet,worldX,worldY,worldW,worldH)
+ else{
+  c.fillStyle='#a6bcae';c.fillRect(worldX,worldY,worldW,worldH)
+  c.lineJoin='round'
+  const land=countries.map(()=>new Path2D()),border=new Path2D()
+  for(let i=0;i<cells.length;i++)land[own[i]].addPath(polys[i])
+  c.lineWidth=3
+  land.forEach((p,n)=>{c.fillStyle=c.strokeStyle=countries[n].land;c.fill(p);c.stroke(p)})
+  for(let i=0;i<edges.length;i++){
+   const [a,b]=edges[i]
+   if(b<0||own[a]!==own[b])border.addPath(borders[i])
+  }
+  if(opts.river){c.strokeStyle='#699390';for(const p of rivers)c.stroke(p)}
+  c.fillStyle='#a6bcae';for(const p of lakes)c.fill(p)
+  c.strokeStyle='#513b30';c.lineWidth=2.6;c.stroke(border)
+  if(opts.rail){
+   c.strokeStyle='#67472f99';c.lineWidth=1.6;c.beginPath()
+   for(const e of tracks){c.moveTo(...nodes[e.i]);c.lineTo(...nodes[e.j])}
+   c.stroke()
+  }
+ }
+ for(let i=0;i<MAJOR;i++){
+  const [,x,y]=places[i]
+  c.fillStyle='#33291b';c.beginPath();c.arc(x,y,i%6?5:9,0,Math.PI*2);c.fill()
+ }
+ travelKey=key
+}
+function rememberView(){
+ renderedView={x:camX,y:camY,k:scale,w,h,topH,key:mapId+'|'+sceneKey}
+ if(touchPreview()&&travelKey!==renderedView.key&&!travelPending)
+  travelPending=setTimeout(prepareTravelMap,35)
+}
+function fastGesture(){
+ const v=renderedView
+ if(!touchPreview()||!dragged||!down.size||!v||!inGame||v.w!==w||v.h!==h||v.topH!==topH||!curtain().hidden)return false
+ if(!gliding){
+  if(travelKey!==v.key){
+   if(travelPending)clearTimeout(travelPending)
+   prepareTravelMap()
+  }
+  gliding=true
+  // Keep the input surface stationary, even if a pinch starts past the first finger.
+  const height=h-topH
+  if(previewCanvas.width!==w)previewCanvas.width=w
+  if(previewCanvas.height!==height)previewCanvas.height=height
+  previewCanvas.style.top=topH+'px'
+  previewCanvas.style.height=height+'px'
+  previewCanvas.style.display='block'
+  screenMap.style.opacity=effects.style.opacity='0'
+ }
+ const k=scale/v.k
+ const tx=(v.x-camX)*scale+w*(1-k)/2,ty=(v.y-camY)*scale+(topH+h)*(1-k)/2-topH
+ const [x,y]=project(worldX,worldY)
+ const c=previewPen
+ c.fillStyle='#a6bcae';c.fillRect(0,0,w,h-topH)
+ if(travelKey===v.key)c.drawImage(travelMap,x,y-topH,worldW*scale,worldH*scale)
+ // Mark approaching formations on the part of the atlas entering the viewport.
+ if(opts.flag)for(const a of armies){
+  if(a.ship||a.dead)continue
+  const [u,v]=project(a.x,a.y)
+  if(u<0||v<topH||u>w||v>h)continue
+  c.fillStyle=countries[a.n].ink;c.strokeStyle='#ffeabb'
+  c.beginPath();c.arc(u,v-topH,4,0,Math.PI*2);c.fill();c.stroke()
+ }
+ c.drawImage(screenMap,tx,ty,w*k,h*k)
+ if(landing!==null||marches.length||volleys.length||shipMotion)c.drawImage(effects,tx,ty,w*k,h*k)
+ dirty=overlayDirty=false
+ return true
+}
+function stopGesture(){
+ if(!gliding)return
+ gliding=false
+ previewCanvas.style.display='none'
+ screenMap.style.opacity=effects.style.opacity=''
+ dirty=true
+}
+function releasePointer(id){
+ down.delete(id)
+ if(!down.size&&gliding)dirty=true
+}
+window.addEventListener('blur',()=>{down.clear();stopGesture()})
 
 const icons={replay:'M4 7A9 9 0 1 1 3 15M4 2V8H10',fullscreen:'M9 4H4V9M15 4H20V9M9 20H4V15M15 20H20V15',center:'M12 2V7M12 17V22M2 12H7M17 12H22M20 12A8 8 0 1 1 4 12A8 8 0 1 1 20 12Z',layers:'M2 7L12 2L22 7L12 12ZM2 12L12 17L22 12M2 17L12 22L22 17',plus:'M12 4V20M4 12H20',minus:'M4 12H20'}
 function icon(k){return `<svg viewBox="0 0 24 24"><path d="${icons[k]}"/></svg>`}
@@ -6761,10 +6958,11 @@ screenMap.onpointermove=e=>{
  if(dist(v.x0,v.y0,x,y)>(e.pointerType==='touch'?8:4))dragged=true
  if(dragged){camX-=dx/scale;camY-=dy/scale;camera();screenMap.style.cursor='grabbing'}
 }
-screenMap.onpointercancel=e=>down.delete(e.pointerId)
+screenMap.onpointercancel=e=>releasePointer(e.pointerId)
+screenMap.onlostpointercapture=e=>releasePointer(e.pointerId)
 screenMap.onpointerup=e=>{
  if(!down.has(e.pointerId))return
- down.delete(e.pointerId);screenMap.style.cursor='grab'
+ releasePointer(e.pointerId);screenMap.style.cursor='grab'
  if(dragged||down.size)return
  clearMotion()
  if(clean){toggleClean();return}
@@ -6802,10 +7000,14 @@ screenMap.onpointerup=e=>{
 
  closeCard();$('#layer').hidden=true;$('#layers').classList.remove('active')
 }
-function loop(){if(shipMotion||dirty||marches.length||volleys.length||overlayDirty)draw();requestAnimationFrame(loop)}
+function loop(){
+ requestAnimationFrame(loop)
+ if(!curtain().hidden)return
+ if((dirty||overlayDirty||shipMotion||marches.length||volleys.length)&&!fastGesture())draw()
+}
 async function boot(){
  await Promise.all([...flags,...Object.values(sprites)].map(i=>i.decode()))
- useTheatre(0);begin();setup();fit();refresh();draw();login();window.ready=true;requestAnimationFrame(loop)
+ useTheatre(0);begin();setup();fit();refresh();login();window.ready=true;requestAnimationFrame(loop)
 }
 boot()
 
